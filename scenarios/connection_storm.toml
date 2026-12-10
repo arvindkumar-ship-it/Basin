@@ -1,0 +1,39 @@
+# Connection storm.
+#
+# Clients keep 2000 persistent connections to the frontend. Accepting a new
+# connection costs the frontend five requests' worth of CPU (the TLS
+# handshake). A ten-second partition times out every request, and clients
+# drop a connection whose request timed out. When the network comes back
+# all 2000 reconnect at once. The handshakes alone exceed the frontend's
+# capacity, they time out in the queue, and each timeout triggers another
+# attempt.
+
+[run]
+topology = "tiered"
+horizon = 240
+warmup = 20
+
+[load]
+capacity = 1000
+rho = 0.7
+
+[client]
+timeout = 0.5
+max_retries = 3
+backoff = "none"
+slo = 1.0
+connections = 2000
+connect_timeout = 1.0
+backoff_cap = 30
+
+[frontend]
+cores = 8
+workers = 64
+work_units = 8
+handshake_units = 40
+
+[shock]
+type = "partition"
+target = "clients-frontend"
+start = 40
+duration = 10

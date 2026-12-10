@@ -1,0 +1,44 @@
+# Health-check death loop.
+#
+# Three replicas behind a load balancer, each at 80% of its capacity, so
+# any two of them cannot carry the load. Liveness probes wait in the same
+# queue as real requests, and a replica that fails two probes is restarted,
+# which takes eight seconds.
+#
+# One replica pauses for ten seconds. Its traffic moves to the other two,
+# their queues grow, their probes time out and they are restarted as well.
+# From then on replicas come back one at a time, each receives the whole
+# load alone, and each is killed again before the next one is ready.
+
+[run]
+topology = "replicated"
+horizon = 240
+warmup = 20
+
+[load]
+capacity = 3000
+rho = 0.8
+
+[client]
+timeout = 1.0
+max_retries = 0
+slo = 1.0
+
+[replica]
+cores = 4
+workers = 4
+work_units = 4        # 1000 req/s per replica
+
+[balancer]
+replicas = 3
+check_interval = 1.0
+check_timeout = 0.3
+fall = 2
+rise = 2
+restart_time = 8
+
+[shock]
+type = "pause"
+target = "replica0"
+start = 40
+duration = 10

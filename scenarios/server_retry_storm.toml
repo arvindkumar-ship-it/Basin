@@ -1,0 +1,47 @@
+# Retry storm against a single tier, in two forms.
+#
+# As written this runs the modelled tier (topology "single"). The same
+# file with
+#
+#     --set run.topology=binary
+#
+# replaces the model with toy/server.c, an ordinary C program, running
+# under ptrace with virtual time. Everything else, the clients, their
+# retries, the network and the shock, is identical. If the capacity model
+# is right, the two draw the same phase map; that comparison is
+# tools/compare_modes.py.
+#
+# The system is kept small (250 req/s) because binary mode really executes
+# every request.
+
+[run]
+topology = "single"
+horizon = 150
+warmup = 10
+
+[load]
+capacity = 250
+rho = 0.7
+
+[client]
+timeout = 0.5
+max_retries = 3
+backoff = "none"
+slo = 1.0
+
+[frontend]
+cores = 2
+workers = 16
+work_units = 8
+
+[binary]
+command = "toy_server"
+progress = "auto"
+ns_per_progress = 100        # machine-specific: fit with tools/calibrate.py --key binary.ns_per_progress
+iterations_per_unit = 20000
+
+[shock]
+type = "load_spike"
+magnitude = 2
+start = 30
+duration = 15

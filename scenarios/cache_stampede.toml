@@ -1,0 +1,44 @@
+# Look-aside cache that cannot refill.
+#
+# 90% of reads are served from the cache, and the database is sized for
+# the remaining 10%. When the cache is flushed every read becomes a
+# database query. The database queue outgrows the frontend's 500 ms
+# patience, the frontend stops waiting, and answers that arrive late are
+# never written to the cache. The cache stays empty, so the load on the
+# database never goes back down.
+#
+# There are no client retries here on purpose: this loop does not need them.
+
+[run]
+topology = "tiered"
+horizon = 240
+warmup = 20
+
+[load]
+capacity = 1000
+rho = 0.7
+
+[client]
+timeout = 1.0
+max_retries = 0
+slo = 1.0
+
+[frontend]
+cores = 8
+workers = 512         # enough that waiting on the database never starves the pool
+work_units = 8
+db_timeout = 0.5
+
+[cache]
+ttl = 30
+hit_ratio = 0.9
+
+[database]
+cores = 2
+workers = 16
+work_units = 8        # 250 queries/s: plenty for the misses, not for everything
+
+[shock]
+type = "cache_flush"
+start = 40
+duration = 1

@@ -1,0 +1,42 @@
+# Memory-pressure spiral.
+#
+# Every request waiting in the frontend's queue holds memory, and past 200
+# queued requests each request gets more expensive to serve, the way a
+# garbage-collected process slows down as its heap fills. A slow disk under
+# the database ties up the frontend's workers for a few seconds and the
+# queue grows past the point where the frontend, now slower, can no longer
+# keep up with ordinary traffic. The longer the queue, the slower the
+# service; the slower the service, the longer the queue.
+#
+# No retries are involved.
+
+[run]
+topology = "tiered"
+horizon = 240
+warmup = 20
+
+[load]
+capacity = 1000
+rho = 0.7
+
+[client]
+timeout = 0.5
+max_retries = 0
+slo = 1.0
+
+[frontend]
+cores = 8
+workers = 16
+work_units = 8
+db_timeout = 0.5
+pressure_threshold = 200
+pressure_slope = 1
+
+[disk]
+cache_pages = 0       # every database read goes to the device
+
+[shock]
+type = "disk_slow"
+magnitude = 2000      # 0.4 ms reads become 0.8 s
+start = 40
+duration = 15
